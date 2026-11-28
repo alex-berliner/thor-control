@@ -185,15 +185,19 @@ object Combos {
     const val BOTTOM_BRIGHTER = "bottom_brighter"
     const val TOP_DIMMER = "top_dimmer"
     const val TOP_BRIGHTER = "top_brighter"
+    const val CLOSE_APP = "close_app"
     const val SCREENSHOT_TOP = "screenshot_top"
     const val SCREENSHOT_BOTTOM = "screenshot_bottom"
     const val SCREENSHOT_BOTH = "screenshot_both"
     const val NONE = "none"
 
+    /** AYN held alone for 5 s (no other button). */
+    const val HOLD = "HOLD"
+
     val ACTIONS = listOf(
         CONTROLLER_TOP, CONTROLLER_BOTTOM, CONTROLLER_FOLLOW, MOVE_DOWN, MOVE_UP, GAME_MODE,
         BOTTOM_DIMMER, BOTTOM_BRIGHTER, TOP_DIMMER, TOP_BRIGHTER,
-        SCREENSHOT_TOP, SCREENSHOT_BOTTOM, SCREENSHOT_BOTH, NONE,
+        CLOSE_APP, SCREENSHOT_TOP, SCREENSHOT_BOTTOM, SCREENSHOT_BOTH, NONE,
     )
 
     /** In the order the menu lists them. */
@@ -209,6 +213,7 @@ object Combos {
         "R1" to BOTTOM_BRIGHTER,
         "L2" to TOP_DIMMER,
         "R2" to TOP_BRIGHTER,
+        HOLD to NONE,
     )
 
     val BUTTONS: List<String> = DEFAULTS.keys.toList()

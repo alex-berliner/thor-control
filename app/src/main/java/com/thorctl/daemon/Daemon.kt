@@ -1,5 +1,6 @@
 package com.thorctl.daemon
 
+import android.content.pm.ApplicationInfo
 import android.system.Os
 import android.view.KeyEvent
 import com.thorctl.shared.BrightnessCurve
@@ -193,18 +194,26 @@ internal class Daemon : InputWatcher.Listener {
 
     // ---- buttons ----------------------------------------------------------------------------
 
-    override fun onAynTap() {
-        // Gamepad mode with the screens dark (or asleep after all): AYN brings them back (the
-        // controller stays on the other device).
-        if (gamepad.lightUp()) return
+    /**
+     * What AYN does first when the screens can't be used as they are: gamepad mode with the
+     * screens dark (or asleep after all) lights them up (the controller stays on the other
+     * device), and the recent apps screen closes. True if it did one of these.
+     */
+    private fun aynRestores(): Boolean {
+        if (gamepad.lightUp()) return true
         if (gamepad.state.on && !SystemServices.isInteractive()) {
             SystemServices.injectKey(KeyEvent.KEYCODE_WAKEUP, displays.topId)
-            return
+            return true
         }
         if (recents.isOpen) {
             recents.back()
-            return
+            return true
         }
+        return false
+    }
+
+    override fun onAynTap() {
+        if (aynRestores()) return
         if (displays.bottomForcedOff) {
             setBottomPower(true)
             return
@@ -217,7 +226,12 @@ internal class Daemon : InputWatcher.Listener {
         }
     }
 
+    override fun holdBound(): Boolean = (cfg.combos[Combos.HOLD] ?: Combos.NONE) != Combos.NONE
+
     override fun onCombo(combo: InputWatcher.Combo) {
+        // A long hold where a tap would have restored the screens does that instead; asleep there
+        // is nothing to act on.
+        if (combo == InputWatcher.Combo.HOLD && (aynRestores() || !SystemServices.isInteractive())) return
         val action = cfg.combos[combo.name] ?: Combos.DEFAULTS.getValue(combo.name)
         logi("combo AYN+$combo -> $action")
         when (action) {
@@ -231,9 +245,40 @@ internal class Daemon : InputWatcher.Listener {
             Combos.BOTTOM_BRIGHTER -> stepBrightness("bottom", 1)
             Combos.TOP_DIMMER -> stepBrightness("top", -1)
             Combos.TOP_BRIGHTER -> stepBrightness("top", 1)
+            Combos.CLOSE_APP -> closeApp()
             Combos.SCREENSHOT_TOP -> screenshot(Screenshots.Which.TOP)
             Combos.SCREENSHOT_BOTTOM -> screenshot(Screenshots.Which.BOTTOM)
             Combos.SCREENSHOT_BOTH -> screenshot(Screenshots.Which.BOTH)
+        }
+    }
+
+    /**
+     * Closes the app in front on the screen Home acts on: user apps are force-stopped, system apps
+     * only lose their task. Home, Thor Control and core system packages are never closed.
+     */
+    private fun closeApp() {
+        sched.execute {
+            try {
+                val d = homeDisplay()
+                val task = SystemServices.topAppTask(d)
+                val pkg = task?.pkg
+                if (task == null || pkg == null || pkg == Proto.PACKAGE || pkg == SystemServices.homePackage() || pkg in GameMode.ALWAYS_KEEP) {
+                    hud(JSONObject().put("kind", "closed").put("pkg", ""), d)
+                    return@execute
+                }
+                val flags = SystemServices.appFlags(pkg)
+                if (flags == null || flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_PERSISTENT) != 0) {
+                    SystemServices.removeTask(task.taskId)
+                    logi("closed task ${task.taskId} ($pkg)")
+                } else {
+                    SystemServices.forceStop(pkg)
+                    logi("force-stopped $pkg")
+                }
+                hud(JSONObject().put("kind", "closed").put("pkg", pkg), d)
+                nudgeGame()
+            } catch (e: Throwable) {
+                logw("close app failed", e)
+            }
         }
     }
 

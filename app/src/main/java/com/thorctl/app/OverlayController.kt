@@ -295,6 +295,10 @@ object OverlayController {
                 display,
                 level = o.optInt("pct") / 100f,
             )
+            "closed" -> {
+                val pkg = o.optString("pkg")
+                HudMessage(HudIcon.CLOSE, if (pkg.isEmpty()) "Nothing to close" else "Closed ${appLabel(pkg)}", display)
+            }
             "screenshot" -> HudMessage(
                 HudIcon.SCREENSHOT,
                 when (o.optString("result")) {

@@ -27,13 +27,17 @@ internal class InputWatcher(private val listener: Listener) {
     interface Listener {
         fun onAynTap()
         fun onCombo(combo: Combo)
+
+        /** Whether holding AYN alone does something ([Combo.HOLD]); asked when AYN goes down. */
+        fun holdBound(): Boolean
         fun onHomeDown()
         fun onHomeSingle()
         fun onShoulder()
         fun onHomeLong()
     }
 
-    enum class Combo { UP, DOWN, LEFT, RIGHT, B, X, Y, L1, R1, L2, R2 }
+    /** [HOLD]: AYN held alone for [HOLD_MS]; only raised when [Listener.holdBound]. */
+    enum class Combo { UP, DOWN, LEFT, RIGHT, B, X, Y, L1, R1, L2, R2, HOLD }
 
     private val worker = Executors.newSingleThreadScheduledExecutor { Thread(it, "input-worker") }
     private val pad = Pad()
@@ -43,6 +47,11 @@ internal class InputWatcher(private val listener: Listener) {
 
     @Volatile
     private var comboUsed = false
+
+    /** Counts AYN presses, so a hold timer from an earlier press never fires. */
+    @Volatile
+    private var aynPress = 0
+    private var holdTimer: ScheduledFuture<*>? = null
 
     /** True when Android no longer maps the controller's KEY_HOME (module key layout applied). */
     val homeRemapped: Boolean = run {
@@ -132,9 +141,19 @@ internal class InputWatcher(private val listener: Listener) {
                 // Already grabbed for the recents screen: AYN then only closes it (on release).
                 // Grabbed for gamepad mode: that grab's events go to combo detection meanwhile.
                 if (!pad.beginGrab(Owner.AYN, pad::detect, MAX_GRAB_MS)) pad.armCombos()
+                // Held alone that long: the hold action runs now (still held) and the release is
+                // no tap. Another button first makes it a normal combo and cancels the hold.
+                val press = ++aynPress
+                if (listener.holdBound()) {
+                    holdTimer = worker.schedule({
+                        if (aynDown && aynPress == press && !comboUsed) combo(Combo.HOLD)
+                    }, HOLD_MS, TimeUnit.MILLISECONDS)
+                }
             }
             0 -> if (aynDown) {
                 aynDown = false
+                holdTimer?.cancel(false)
+                holdTimer = null
                 pad.endGrab(Owner.AYN)
                 if (!comboUsed) post { listener.onAynTap() }
             }
@@ -575,6 +594,7 @@ internal class InputWatcher(private val listener: Listener) {
         const val EVIOCGSW_4 = 0x8004451B.toInt()
         const val POWER_KEY_NAME = "pmic_pwrkey"
         const val MAX_GRAB_MS = 8000L
+        const val HOLD_MS = 5000L
         const val LONG_HOME_MS = 450L
 
         const val CONTROLLER_NAME = "Xbox Wireless Controller"

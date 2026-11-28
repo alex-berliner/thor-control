@@ -623,11 +623,14 @@ private fun shortcutRows(combos: Map<String, String>): List<Pair<String, String>
             done += mate
             if (a != Combos.NONE) rows += "AYN + ${comboButtonGlyph(b)} / ${comboButtonGlyph(mate)}" to joined
         } else if (a != Combos.NONE) {
-            rows += "AYN + ${comboButtonGlyph(b)}" to comboActionLabel(a)
+            rows += (if (b == Combos.HOLD) "Hold AYN 5 s" else "AYN + ${comboButtonGlyph(b)}") to comboActionLabel(a)
         }
     }
     return rows
 }
+
+/** "AYN + B", or "AYN (hold 5 s)" for the long hold. */
+fun comboTitle(b: String) = if (b == Combos.HOLD) "AYN (hold 5 s)" else "AYN + ${comboButtonLabel(b)}"
 
 fun comboButtonLabel(b: String) = when (b) {
     "UP" -> "D-pad up"
@@ -656,6 +659,7 @@ fun comboActionLabel(a: String?) = when (a) {
     Combos.BOTTOM_BRIGHTER -> "Bottom screen brighter"
     Combos.TOP_DIMMER -> "Top screen dimmer"
     Combos.TOP_BRIGHTER -> "Top screen brighter"
+    Combos.CLOSE_APP -> "Close focused app"
     Combos.SCREENSHOT_TOP -> "Screenshot: top screen"
     Combos.SCREENSHOT_BOTTOM -> "Screenshot: bottom screen"
     Combos.SCREENSHOT_BOTH -> "Screenshot: both screens"
@@ -688,14 +692,14 @@ private fun ComboList(combos: Map<String, String>, enabled: Boolean, onBack: () 
         DetailHeader("Button combos", onBack)
         Spacer(Modifier.height(4.dp))
         Text(
-            "Hold AYN and press a button. Tap a combo to choose what it does.",
+            "Hold AYN and press a button, or hold AYN alone for 5 seconds. Tap a combo to choose what it does.",
             style = MaterialTheme.typography.bodyMedium,
             color = cs.onSurfaceVariant,
         )
         Spacer(Modifier.height(12.dp))
         Combos.BUTTONS.forEachIndexed { i, b ->
             if (i > 0) Spacer(Modifier.height(6.dp))
-            ComboRow("AYN + ${comboButtonLabel(b)}", comboActionLabel(combos[b]), enabled) { onPick(b) }
+            ComboRow(comboTitle(b), comboActionLabel(combos[b]), enabled) { onPick(b) }
         }
         Spacer(Modifier.height(12.dp))
         OutlinedButton(
@@ -715,7 +719,7 @@ private fun ComboPicker(button: String, combos: Map<String, String>, onDone: () 
     val cs = MaterialTheme.colorScheme
     val cur = combos[button] ?: Combos.DEFAULTS.getValue(button)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PagePadding)) {
-        DetailHeader("AYN + ${comboButtonLabel(button)}", onDone)
+        DetailHeader(comboTitle(button), onDone)
         Spacer(Modifier.height(4.dp))
         Text("Choose what this combo does.", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
