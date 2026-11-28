@@ -32,6 +32,7 @@ What the module changes to leave more RAM for games (measured on the Thor, 8 GB)
 | No navigation bar | `system.prop` (`qemu.hw.mainkeys=1`) | Needed once Trebuchet is gone (its swipe gestures handled home/recents). |
 | Unused services stopped | `system-tweaks.sh`, kept stopped by thorctld | The Wi-Fi Display / Miracast HAL. (`com.android.se` is left alone: Android restarts it even when disabled.) |
 | Camera service stopped while gaming | `GameMode` | `cameraserver` is stopped only while game mode is on. It runs otherwise, because apps that ask for the camera count (YouTube at startup) hang while the service is missing. |
+| VPN apps kept in game mode | `GameMode` | Apps that provide a `VpnService` are never force-stopped or trimmed, so closing other apps doesn't take the tunnel down. |
 | zstd swap | `system-tweaks.sh` | zram recompressed with zstd instead of lzo-rle: more fits in the 4 GB swap. |
 | Bottom screen off while gaming | `GameMode` | The launcher on the bottom screen stops drawing and releases graphics memory (Cocoon: 30–120 MB depending on what it shows). |
 
