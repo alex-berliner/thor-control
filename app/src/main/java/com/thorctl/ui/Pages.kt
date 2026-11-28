@@ -1,7 +1,12 @@
 package com.thorctl.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -42,8 +47,10 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VerticalAlignBottom
 import androidx.compose.material.icons.rounded.VerticalAlignTop
 import androidx.compose.material3.ButtonGroupDefaults
@@ -88,6 +95,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.thorctl.app.BluetoothGamepad
 import com.thorctl.app.DaemonClient
+import com.thorctl.shared.Combos
 import com.thorctl.shared.DaemonState
 import com.thorctl.shared.FanPoint
 import com.thorctl.shared.FanProfile
@@ -490,10 +498,11 @@ private fun Swatch(rgb: Int, selected: Boolean, enabled: Boolean, onClick: () ->
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-fun ControllerPage(state: DaemonState?, onBack: () -> Unit, onGamepad: () -> Unit) {
+fun ControllerPage(state: DaemonState?, onBack: () -> Unit, onGamepad: () -> Unit, onCombos: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val cur = state?.controller ?: Proto.TARGET_FREE
     val gp = state?.gamepad
+    val combos = state?.combos ?: Combos.DEFAULTS
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PagePadding)) {
         DetailHeader("Controller input", onBack)
         Spacer(Modifier.height(4.dp))
@@ -503,6 +512,15 @@ fun ControllerPage(state: DaemonState?, onBack: () -> Unit, onGamepad: () -> Uni
             if (gp != null && gp.on) gamepadSummary(gp) else "Play on a PC, console or phone over USB or Bluetooth",
             active = gp?.on == true,
             onClick = onGamepad,
+        )
+        Spacer(Modifier.height(8.dp))
+        NavTile(
+            Icons.Rounded.Tune,
+            "Button combos",
+            if (combos == Combos.DEFAULTS) "Choose what AYN + a button does" else "Customized",
+            active = combos != Combos.DEFAULTS,
+            enabled = state != null,
+            onClick = onCombos,
         )
         Spacer(Modifier.height(12.dp))
         Text("Choose which screen receives the built-in controller.", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
@@ -519,7 +537,7 @@ fun ControllerPage(state: DaemonState?, onBack: () -> Unit, onGamepad: () -> Uni
             DaemonClient.setController(Proto.TARGET_BOTTOM)
         }
         Spacer(Modifier.height(16.dp))
-        ShortcutList()
+        ShortcutList(combos)
     }
 }
 
@@ -554,21 +572,11 @@ private fun OptionTile(icon: ImageVector, title: String, desc: String, selected:
     }
 }
 
-/** AYN-button shortcut reference. */
+/** AYN-button shortcut reference, from the current bindings. */
 @Composable
-fun ShortcutList() {
+fun ShortcutList(combos: Map<String, String> = Combos.DEFAULTS) {
     val cs = MaterialTheme.colorScheme
-    val rows = listOf(
-        "AYN + ▲" to "Controller → top screen",
-        "AYN + ▼" to "Controller → bottom screen",
-        "AYN + ◀ / ▶" to "Controller follows focus",
-        "AYN + B" to "Move top app to bottom screen",
-        "AYN + X" to "Move bottom app to top screen",
-        "AYN + Y" to "Game mode on / off",
-        "AYN + L1 / R1" to "Bottom screen dimmer / brighter",
-        "AYN + L2 / R2" to "Top screen dimmer / brighter",
-        "Hold Home" to "Recent apps",
-    )
+    val rows = shortcutRows(combos) + ("Hold Home" to "Recent apps")
     Column {
         rows.forEach { (keys, what) ->
             Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -587,6 +595,176 @@ fun ShortcutList() {
                 Text(what, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
             }
         }
+    }
+}
+
+/**
+ * One row per combo, unused ones left out. ◀ / ▶, L1 / R1 and L2 / R2 share a row when both do
+ * the same thing or are the dimmer / brighter halves of one screen.
+ */
+private fun shortcutRows(combos: Map<String, String>): List<Pair<String, String>> {
+    val mates = mapOf("LEFT" to "RIGHT", "L1" to "R1", "L2" to "R2")
+    fun action(b: String) = combos[b] ?: Combos.DEFAULTS.getValue(b)
+    val rows = ArrayList<Pair<String, String>>()
+    val done = HashSet<String>()
+    for (b in Combos.BUTTONS) {
+        if (b in done) continue
+        val a = action(b)
+        val mate = mates[b]
+        val joined = mate?.let {
+            val m = action(it)
+            when {
+                m == a -> comboActionLabel(a)
+                a.endsWith("_dimmer") && m == a.removeSuffix("_dimmer") + "_brighter" -> comboActionLabel(a) + " / brighter"
+                else -> null
+            }
+        }
+        if (mate != null && joined != null) {
+            done += mate
+            if (a != Combos.NONE) rows += "AYN + ${comboButtonGlyph(b)} / ${comboButtonGlyph(mate)}" to joined
+        } else if (a != Combos.NONE) {
+            rows += "AYN + ${comboButtonGlyph(b)}" to comboActionLabel(a)
+        }
+    }
+    return rows
+}
+
+fun comboButtonLabel(b: String) = when (b) {
+    "UP" -> "D-pad up"
+    "DOWN" -> "D-pad down"
+    "LEFT" -> "D-pad left"
+    "RIGHT" -> "D-pad right"
+    else -> b
+}
+
+private fun comboButtonGlyph(b: String) = when (b) {
+    "UP" -> "▲"
+    "DOWN" -> "▼"
+    "LEFT" -> "◀"
+    "RIGHT" -> "▶"
+    else -> b
+}
+
+fun comboActionLabel(a: String?) = when (a) {
+    Combos.CONTROLLER_TOP -> "Controller to top screen"
+    Combos.CONTROLLER_BOTTOM -> "Controller to bottom screen"
+    Combos.CONTROLLER_FOLLOW -> "Controller follows focus"
+    Combos.MOVE_DOWN -> "Move app to bottom screen"
+    Combos.MOVE_UP -> "Move app to top screen"
+    Combos.GAME_MODE -> "Game mode on / off"
+    Combos.BOTTOM_DIMMER -> "Bottom screen dimmer"
+    Combos.BOTTOM_BRIGHTER -> "Bottom screen brighter"
+    Combos.TOP_DIMMER -> "Top screen dimmer"
+    Combos.TOP_BRIGHTER -> "Top screen brighter"
+    else -> "Nothing"
+}
+
+// ---------------------------------------------------------------------------------------------
+// Button combos
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+fun CombosPage(state: DaemonState?, onBack: () -> Unit) {
+    val combos = state?.combos ?: Combos.DEFAULTS
+    val enabled = state != null
+    // The button whose action is being picked, or null for the list.
+    var editing by remember { mutableStateOf<String?>(null) }
+    AnimatedContent(editing, transitionSpec = { fadeIn(tween(160)).togetherWith(fadeOut(tween(110))) }, label = "combos") { b ->
+        if (b == null) {
+            ComboList(combos, enabled, onBack) { editing = it }
+        } else {
+            ComboPicker(b, combos, onDone = { editing = null })
+        }
+    }
+}
+
+@Composable
+private fun ComboList(combos: Map<String, String>, enabled: Boolean, onBack: () -> Unit, onPick: (String) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PagePadding)) {
+        DetailHeader("Button combos", onBack)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Hold AYN and press a button. Tap a combo to choose what it does.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = cs.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(12.dp))
+        Combos.BUTTONS.forEachIndexed { i, b ->
+            if (i > 0) Spacer(Modifier.height(6.dp))
+            ComboRow("AYN + ${comboButtonLabel(b)}", comboActionLabel(combos[b]), enabled) { onPick(b) }
+        }
+        Spacer(Modifier.height(12.dp))
+        OutlinedButton(
+            onClick = { DaemonClient.resetCombos() },
+            enabled = enabled && combos != Combos.DEFAULTS,
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+        ) {
+            Icon(Icons.Rounded.RestartAlt, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Reset to defaults")
+        }
+    }
+}
+
+@Composable
+private fun ComboPicker(button: String, combos: Map<String, String>, onDone: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val cur = combos[button] ?: Combos.DEFAULTS.getValue(button)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PagePadding)) {
+        DetailHeader("AYN + ${comboButtonLabel(button)}", onDone)
+        Spacer(Modifier.height(4.dp))
+        Text("Choose what this combo does.", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+        Spacer(Modifier.height(12.dp))
+        Combos.ACTIONS.forEachIndexed { i, a ->
+            if (i > 0) Spacer(Modifier.height(6.dp))
+            ChoiceRow(comboActionLabel(a), selected = a == cur, isDefault = a == Combos.DEFAULTS[button]) {
+                DaemonClient.setCombo(button, a)
+                onDone()
+            }
+        }
+    }
+}
+
+/** A combo and what it does; opens the picker. */
+@Composable
+private fun ComboRow(title: String, desc: String, enabled: Boolean, onClick: () -> Unit) {
+    val qs = qsColors()
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(qs.container)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(start = 20.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium), color = qs.text, maxLines = 1)
+            Text(desc, style = MaterialTheme.typography.bodySmall, color = qs.textSecondary, maxLines = 1)
+        }
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = qs.textSecondary)
+    }
+}
+
+/** One option of a single choice list. */
+@Composable
+private fun ChoiceRow(label: String, selected: Boolean, isDefault: Boolean, onClick: () -> Unit) {
+    val qs = qsColors()
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(qs.container)
+            .clickable(onClick = onClick)
+            .padding(start = 20.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.titleMedium, color = qs.text, maxLines = 1, modifier = Modifier.weight(1f))
+        if (isDefault) Text("Default", style = MaterialTheme.typography.labelMedium, color = qs.textSecondary)
+        RadioButton(selected = selected, onClick = onClick)
     }
 }
 

@@ -5,6 +5,7 @@ import android.net.LocalSocketAddress
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import com.thorctl.shared.Combos
 import com.thorctl.shared.DaemonState
 import com.thorctl.shared.FanProfile
 import com.thorctl.shared.GameOptions
@@ -158,6 +159,16 @@ object DaemonClient {
     fun setGameOptions(o: GameOptions) {
         _state.value?.let { _state.value = it.copy(game = it.game.copy(options = o)) }
         send(JSONObject().put("cmd", "game_options").put("options", o.toJson()))
+    }
+
+    fun setCombo(button: String, action: String) {
+        _state.value?.let { _state.value = it.copy(combos = it.combos + (button to action)) }
+        send(JSONObject().put("cmd", "combo").put("button", button).put("action", action))
+    }
+
+    fun resetCombos() {
+        _state.value?.let { _state.value = it.copy(combos = Combos.DEFAULTS) }
+        send(JSONObject().put("cmd", "combos_reset"))
     }
 
     fun recentsOpen(taskId: Int) = send(JSONObject().put("cmd", "recents_open").put("id", taskId))

@@ -282,6 +282,9 @@ are to the left, and the home screen is on the far right.
 | **Home (hold)** | Recent apps |
 | **L1 / R1** while typing | Shift |
 
+The **AYN +** combos above are the defaults. Change what each one does (or turn it off) in the menu
+under **Controller › Button combos**; **Reset to defaults** brings these back.
+
 While you hold **AYN** the game doesn't see any of these buttons.
 
 ## Troubleshooting

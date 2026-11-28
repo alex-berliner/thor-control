@@ -3,6 +3,7 @@ package com.thorctl.daemon
 import android.system.Os
 import android.view.KeyEvent
 import com.thorctl.shared.BrightnessCurve
+import com.thorctl.shared.Combos
 import com.thorctl.shared.DaemonState
 import com.thorctl.shared.FanPoint
 import com.thorctl.shared.FanProfile
@@ -216,18 +217,19 @@ internal class Daemon : InputWatcher.Listener {
     }
 
     override fun onCombo(combo: InputWatcher.Combo) {
-        logi("combo AYN+$combo")
-        when (combo) {
-            InputWatcher.Combo.DOWN -> setController(Proto.TARGET_BOTTOM, announce = true)
-            InputWatcher.Combo.UP -> setController(Proto.TARGET_TOP, announce = true)
-            InputWatcher.Combo.LEFT, InputWatcher.Combo.RIGHT -> setController(Proto.TARGET_FREE, announce = true)
-            InputWatcher.Combo.B -> moveApp(toBottom = true)
-            InputWatcher.Combo.X -> moveApp(toBottom = false)
-            InputWatcher.Combo.Y -> setGame(!game.enabled, announce = true)
-            InputWatcher.Combo.L1 -> stepBrightness("bottom", -1)
-            InputWatcher.Combo.R1 -> stepBrightness("bottom", 1)
-            InputWatcher.Combo.L2 -> stepBrightness("top", -1)
-            InputWatcher.Combo.R2 -> stepBrightness("top", 1)
+        val action = cfg.combos[combo.name] ?: Combos.DEFAULTS.getValue(combo.name)
+        logi("combo AYN+$combo -> $action")
+        when (action) {
+            Combos.CONTROLLER_BOTTOM -> setController(Proto.TARGET_BOTTOM, announce = true)
+            Combos.CONTROLLER_TOP -> setController(Proto.TARGET_TOP, announce = true)
+            Combos.CONTROLLER_FOLLOW -> setController(Proto.TARGET_FREE, announce = true)
+            Combos.MOVE_DOWN -> moveApp(toBottom = true)
+            Combos.MOVE_UP -> moveApp(toBottom = false)
+            Combos.GAME_MODE -> setGame(!game.enabled, announce = true)
+            Combos.BOTTOM_DIMMER -> stepBrightness("bottom", -1)
+            Combos.BOTTOM_BRIGHTER -> stepBrightness("bottom", 1)
+            Combos.TOP_DIMMER -> stepBrightness("top", -1)
+            Combos.TOP_BRIGHTER -> stepBrightness("top", 1)
         }
     }
 
@@ -383,6 +385,7 @@ internal class Daemon : InputWatcher.Listener {
         fanOverride = game.fanOverride.orEmpty(),
         game = game.state(),
         gamepad = gamepad.state,
+        combos = cfg.combos,
     )
 
     private fun broadcastState() {
@@ -496,6 +499,20 @@ internal class Daemon : InputWatcher.Listener {
                     game.setOptions(cfg.gameOptions)
                     saveSoon()
                     fanTick()
+                }
+                "combo" -> {
+                    val button = cmd.optString("button")
+                    val action = cmd.optString("action")
+                    if (button in Combos.BUTTONS && action in Combos.ACTIONS) {
+                        cfg.combos = cfg.combos + (button to action)
+                        saveSoon()
+                    } else {
+                        changed = false
+                    }
+                }
+                "combos_reset" -> {
+                    cfg.combos = Combos.DEFAULTS
+                    saveSoon()
                 }
                 "keep_accessibility" -> {
                     cfg.keepAccessibility = cmd.getBoolean("on")

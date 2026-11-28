@@ -63,6 +63,7 @@ class MainActivity : ComponentActivity() {
     private fun Screen() {
         val cs = MaterialTheme.colorScheme
         val connected by DaemonClient.connected.collectAsState()
+        val state by DaemonClient.state.collectAsState()
         val a11y by OverlayController.a11yBound.collectAsState()
         val mode by OverlayController.mode.collectAsState()
         val isSystem = (applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
@@ -85,7 +86,7 @@ class MainActivity : ComponentActivity() {
                     color = cs.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(10.dp))
-                com.thorctl.ui.ShortcutList()
+                com.thorctl.ui.ShortcutList(state?.combos ?: com.thorctl.shared.Combos.DEFAULTS)
                 Spacer(Modifier.height(16.dp))
                 StatusRow("Root service", if (connected) "Running" else "Not running", connected)
                 StatusRow("Menu layer", if (a11y) "Accessibility overlay" else "App overlay (fallback)", a11y)

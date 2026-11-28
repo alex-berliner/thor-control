@@ -81,7 +81,7 @@ import kotlinx.coroutines.flow.StateFlow
 import java.util.Date
 import java.util.Locale
 
-enum class Page(val depth: Int) { MAIN(0), FAN(1), LIGHTS(1), CONTROLLER(1), GAME(1), GAMEPAD(2) }
+enum class Page(val depth: Int) { MAIN(0), FAN(1), LIGHTS(1), CONTROLLER(1), GAME(1), GAMEPAD(2), COMBOS(2) }
 
 private val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
 private val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
@@ -159,8 +159,9 @@ fun MenuPanel(entered: Boolean, onOpenApp: (() -> Unit)?, modifier: Modifier = M
             Page.MAIN -> MainPage(state, stats, connected, entered, onNavigate = { page = it }, onOpenApp = onOpenApp)
             Page.FAN -> FanPage(state, stats, onBack = back)
             Page.LIGHTS -> LightsPage(state, onBack = back)
-            Page.CONTROLLER -> ControllerPage(state, onBack = back, onGamepad = { page = Page.GAMEPAD })
+            Page.CONTROLLER -> ControllerPage(state, onBack = back, onGamepad = { page = Page.GAMEPAD }, onCombos = { page = Page.COMBOS })
             Page.GAMEPAD -> GamepadPage(state, onBack = { page = Page.CONTROLLER })
+            Page.COMBOS -> CombosPage(state, onBack = { page = Page.CONTROLLER })
             Page.GAME -> GamePage(state, stats, onBack = back)
         }
     }

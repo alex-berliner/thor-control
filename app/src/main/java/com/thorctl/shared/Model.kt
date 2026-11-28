@@ -170,6 +170,54 @@ data class GameOptions(
     }
 }
 
+/**
+ * What AYN + a button does: button name (as `InputWatcher.Combo`) to action id. Missing or unknown
+ * entries fall back to the default; the same action may be on several buttons.
+ */
+object Combos {
+    const val CONTROLLER_TOP = "controller_top"
+    const val CONTROLLER_BOTTOM = "controller_bottom"
+    const val CONTROLLER_FOLLOW = "controller_follow"
+    const val MOVE_DOWN = "move_down"
+    const val MOVE_UP = "move_up"
+    const val GAME_MODE = "game_mode"
+    const val BOTTOM_DIMMER = "bottom_dimmer"
+    const val BOTTOM_BRIGHTER = "bottom_brighter"
+    const val TOP_DIMMER = "top_dimmer"
+    const val TOP_BRIGHTER = "top_brighter"
+    const val NONE = "none"
+
+    val ACTIONS = listOf(
+        CONTROLLER_TOP, CONTROLLER_BOTTOM, CONTROLLER_FOLLOW, MOVE_DOWN, MOVE_UP, GAME_MODE,
+        BOTTOM_DIMMER, BOTTOM_BRIGHTER, TOP_DIMMER, TOP_BRIGHTER, NONE,
+    )
+
+    /** In the order the menu lists them. */
+    val DEFAULTS: Map<String, String> = linkedMapOf(
+        "UP" to CONTROLLER_TOP,
+        "DOWN" to CONTROLLER_BOTTOM,
+        "LEFT" to CONTROLLER_FOLLOW,
+        "RIGHT" to CONTROLLER_FOLLOW,
+        "B" to MOVE_DOWN,
+        "X" to MOVE_UP,
+        "Y" to GAME_MODE,
+        "L1" to BOTTOM_DIMMER,
+        "R1" to BOTTOM_BRIGHTER,
+        "L2" to TOP_DIMMER,
+        "R2" to TOP_BRIGHTER,
+    )
+
+    val BUTTONS: List<String> = DEFAULTS.keys.toList()
+
+    fun toJson(m: Map<String, String>): JSONObject = JSONObject().apply { BUTTONS.forEach { put(it, m[it] ?: DEFAULTS.getValue(it)) } }
+
+    fun fromJson(o: JSONObject?): Map<String, String> {
+        val m = LinkedHashMap<String, String>()
+        for (b in BUTTONS) m[b] = o?.optString(b)?.takeIf { it in ACTIONS } ?: DEFAULTS.getValue(b)
+        return m
+    }
+}
+
 data class GameState(
     val enabled: Boolean = false,
     /** Package being boosted, or empty while waiting for a game to open. */
@@ -421,6 +469,8 @@ data class DaemonState(
     val fanOverride: String = "",
     val game: GameState = GameState(),
     val gamepad: GamepadState = GamepadState(),
+    /** AYN + button bindings, see [Combos]. */
+    val combos: Map<String, String> = Combos.DEFAULTS,
 ) {
     val activeProfile: FanProfile
         get() = profiles.firstOrNull { it.id == fanProfile } ?: FanProfile.BUILTINS.first()
@@ -444,6 +494,7 @@ data class DaemonState(
         put("fanOverride", fanOverride)
         put("game", game.toJson())
         put("gamepad", gamepad.toJson())
+        put("combos", Combos.toJson(combos))
     }
 
     companion object {
@@ -463,6 +514,7 @@ data class DaemonState(
                 fanOverride = o.optString("fanOverride"),
                 game = GameState.fromJson(o.optJSONObject("game")),
                 gamepad = GamepadState.fromJson(o.optJSONObject("gamepad")),
+                combos = Combos.fromJson(o.optJSONObject("combos")),
             )
         }
     }
