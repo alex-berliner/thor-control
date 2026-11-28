@@ -61,7 +61,12 @@ features off), and kernel reservations (CMA, driver slab). thorctld itself costs
 * Power button: `KEY_POWER` on `pmic_pwrkey` (the wake source after suspend). Lid: `SW_LID` on
   `gpio-keys` (`hall_switch` interrupt).
 * USB gadget: configfs `/config/usb_gadget/g1` on UDC `a600000.dwc3`; the kernel has `CONFIG_USB_CONFIGFS_F_HID`.
-* Lights: `/sys/class/leds/{left,right}:stick:{0..3}` (`multi_intensity` + `brightness`).
+* Lights: `/sys/class/leds/{left,right}:stick:{0..3}` (`multi_intensity` + `brightness`). "Match
+  screen" (`LedState.ambient`) samples 5 times a second with `IWindowManager.captureDisplay` at frame
+  scale 0.02 (38 x 21 pixels for the top screen), read back in process (`daemon/ScreenColor.kt`); with
+  both screens they take turns. Measured with it on: thorctld +2 %, SurfaceFlinger +5 %,
+  system_server +0.4 % of one core, and about 10 MB more daemon memory once used (the graphics
+  context for the read-back stays until the daemon restarts).
 * Brightness / bottom power / routing: `IDisplayManager.setBrightness`, `requestDisplayPower`,
   `IInputManager.addUniqueIdAssociationByDescriptor`. The brightness shortcuts step 10 % on the
   same perceptual curve as the sliders (SystemUI's HLG mapping).

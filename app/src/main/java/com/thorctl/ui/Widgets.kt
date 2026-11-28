@@ -435,7 +435,7 @@ fun FanGlyph(speed: Float, color: Color, modifier: Modifier = Modifier.size(26.d
 @Composable
 fun LedRingGlyph(leds: LedState?, color: Color, modifier: Modifier = Modifier.size(26.dp)) {
     var hueShift by remember { mutableFloatStateOf(0f) }
-    val rainbow = leds != null && leds.enabled && leds.mode == Proto.LED_RAINBOW
+    val rainbow = leds != null && leds.lit && leds.ambient == LedState.AMBIENT_OFF && leds.mode == Proto.LED_RAINBOW
     LaunchedEffect(rainbow) {
         if (!rainbow) return@LaunchedEffect
         var last = 0L
@@ -452,7 +452,7 @@ fun LedRingGlyph(leds: LedState?, color: Color, modifier: Modifier = Modifier.si
         val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
         for (i in 0 until 4) {
             val c = when {
-                leds == null || !leds.enabled -> color.copy(alpha = 0.45f)
+                leds == null || !leds.lit -> color.copy(alpha = 0.45f)
                 rainbow -> Color.hsv((hueShift + i * 90f) % 360f, 0.85f, 1f)
                 else -> Color(0xFF000000.toInt() or (if (i < 2) leds.left else leds.rightColor))
             }

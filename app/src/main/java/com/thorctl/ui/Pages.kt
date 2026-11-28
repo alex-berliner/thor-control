@@ -386,7 +386,9 @@ private val Swatches = listOf(
 fun LightsPage(state: DaemonState?, onBack: () -> Unit) {
     val leds = state?.leds ?: LedState()
     var target by remember { mutableIntStateOf(if (leds.sync) 0 else 1) }
-    val colorEditable = leds.mode != Proto.LED_RAINBOW
+    // Match screen overrides mode and color; brightness still applies.
+    val ambient = leds.ambient != LedState.AMBIENT_OFF
+    val colorEditable = leds.mode != Proto.LED_RAINBOW && !ambient
     val currentColor = if (target == 2) leds.rightColor else leds.left
 
     fun setColor(rgb: Int) {
@@ -400,14 +402,14 @@ fun LightsPage(state: DaemonState?, onBack: () -> Unit) {
         )
     }
 
-    Column(Modifier.fillMaxSize().padding(PagePadding)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PagePadding)) {
         DetailHeader("Stick lights", onBack) {
             Switch(
-                checked = leds.enabled,
-                onCheckedChange = { DaemonClient.setLeds(leds.copy(enabled = it)) },
+                checked = leds.lit,
+                onCheckedChange = { DaemonClient.setLeds(leds.switched(it)) },
                 thumbContent = {
                     Icon(
-                        if (leds.enabled) Icons.Rounded.Check else Icons.Rounded.Close,
+                        if (leds.lit) Icons.Rounded.Check else Icons.Rounded.Close,
                         null,
                         Modifier.size(SwitchDefaults.IconSize),
                     )
@@ -416,10 +418,20 @@ fun LightsPage(state: DaemonState?, onBack: () -> Unit) {
         }
         Spacer(Modifier.height(10.dp))
         val modes = listOf(Proto.LED_SOLID, Proto.LED_BREATHE, Proto.LED_RAINBOW)
-        ConnectedChoice(listOf("Solid", "Breathe", "Rainbow"), modes.indexOf(leds.mode).coerceAtLeast(0)) { i ->
+        ConnectedChoice(listOf("Solid", "Breathe", "Rainbow"), modes.indexOf(leds.mode).coerceAtLeast(0), enabled = !ambient) { i ->
             DaemonClient.setLeds(leds.copy(mode = modes[i], enabled = true))
         }
+        Spacer(Modifier.height(12.dp))
+        Text("Match screen", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(8.dp))
+        ConnectedChoice(
+            listOf("Off", "Top", "Bottom", "Both"),
+            LedState.AMBIENT_SOURCES.indexOf(leds.ambient).coerceAtLeast(0),
+        ) { i ->
+            // Only the source changes: Off brings back the normal setting exactly (lights off too).
+            DaemonClient.setLeds(leds.copy(ambient = LedState.AMBIENT_SOURCES[i]))
+        }
+        Spacer(Modifier.height(12.dp))
         ConnectedChoice(listOf("Both sticks", "Left", "Right"), target, enabled = colorEditable) { i ->
             target = i
             if (i == 0 && !leds.sync) DaemonClient.setLeds(leds.copy(sync = true, right = leds.left))
@@ -449,7 +461,7 @@ fun LightsPage(state: DaemonState?, onBack: () -> Unit) {
             onValueChangeFinished = {},
             icon = Icons.Rounded.Lightbulb,
             label = "Brightness",
-            enabled = leds.enabled,
+            enabled = leds.lit,
         )
         Spacer(Modifier.height(4.dp))
         QsSlider(
@@ -458,7 +470,7 @@ fun LightsPage(state: DaemonState?, onBack: () -> Unit) {
             onValueChangeFinished = {},
             icon = Icons.Rounded.Speed,
             label = "Effect speed",
-            enabled = leds.enabled && leds.mode != Proto.LED_SOLID,
+            enabled = leds.lit && leds.mode != Proto.LED_SOLID && !ambient,
         )
     }
 }

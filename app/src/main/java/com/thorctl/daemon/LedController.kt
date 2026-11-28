@@ -13,14 +13,29 @@ import kotlin.math.roundToInt
 /**
  * Joystick ring lights: /sys/class/leds/{left,right}:stick:{0..3}, multicolor class devices
  * (multi_intensity "R G B", brightness 0..255). Writes go over I2C (~0.5 ms each), so animations
- * run at 25 fps and only changed values are written.
+ * run at 25 fps and only changed values are written. "Match screen" samples a screen 5 times a
+ * second ([ScreenColor]; with both screens they take turns) and eases the lights toward its color.
  */
-internal class LedController : Thread("leds") {
+internal class LedController(
+    /** Display ids to sample for a match-screen source; empty while that screen is off. */
+    private val ambientDisplays: (String) -> IntArray = { IntArray(0) },
+) : Thread("leds") {
     private val left = list("left:stick")
     private val right = list("right:stick")
     private val lock = ReentrantLock()
     private val changed = lock.newCondition()
     private val lastWritten = HashMap<String, String>()
+    private val screen = ScreenColor()
+    private val acc = ScreenColor.Acc()
+
+    /** Latest sample of each source screen; "both" samples one screen per frame, in turns. */
+    private val perDisplay = HashMap<Int, ScreenColor.Acc>()
+    private var frame = 0
+
+    // Smoothed match-screen color (0..255 per channel); negative until the first sample.
+    private var ar = -1f
+    private var ag = 0f
+    private var ab = 0f
 
     @Volatile
     private var state = LedState()
@@ -82,10 +97,17 @@ internal class LedController : Thread("leds") {
         while (true) {
             try {
                 val s = state
-                val on = s.enabled && (awake || !s.offWhenAsleep)
-                val animated = on && s.mode != Proto.LED_SOLID
+                val on = s.lit && (awake || !s.offWhenAsleep)
+                val ambient = on && s.ambient != LedState.AMBIENT_OFF
+                val animated = on && (s.mode != Proto.LED_SOLID || ambient)
+                if (!ambient) {
+                    ar = -1f
+                    perDisplay.clear()
+                }
                 if (!on) {
                     allOff()
+                } else if (ambient) {
+                    ambientFrame(s)
                 } else {
                     val t = (System.nanoTime() - start) / 1e9 * s.speed
                     when (s.mode) {
@@ -107,7 +129,9 @@ internal class LedController : Thread("leds") {
                     }
                 }
                 lock.withLock {
-                    if (animated) {
+                    if (ambient) {
+                        changed.await(AMBIENT_FRAME_MS, TimeUnit.MILLISECONDS)
+                    } else if (animated) {
                         changed.await(40, TimeUnit.MILLISECONDS)
                     } else {
                         dirty = false
@@ -123,6 +147,62 @@ internal class LedController : Thread("leds") {
         }
     }
 
+    /**
+     * One match-screen step: sample the source screen(s) (not while asleep or while the source
+     * screen is off; the lights then keep their last color) and ease toward the result.
+     */
+    private fun ambientFrame(s: LedState) {
+        val ids = ambientDisplays(s.ambient)
+        if (awake && ids.isNotEmpty()) {
+            frame = (frame + 1) and 0xFFFF
+            val d = ids[frame % ids.size]
+            val sample = perDisplay.getOrPut(d) { ScreenColor.Acc() }
+            sample.clear()
+            val ok = screen.sample(d, sample)
+            if (!ok) perDisplay.remove(d)
+            acc.clear()
+            for (id in ids) perDisplay[id]?.let { acc.add(it) }
+            if (ok && acc.total > 0) {
+                val (r, g, b) = ambientTarget()
+                if (ar < 0f) {
+                    ar = r
+                    ag = g
+                    ab = b
+                } else {
+                    ar += (r - ar) * SMOOTHING
+                    ag += (g - ag) * SMOOTHING
+                    ab += (b - ab) * SMOOTHING
+                }
+            }
+        }
+        if (ar < 0f) {
+            // Nothing sampled yet (screen off, capture unavailable): the normal color.
+            left.forEach { writeLed(it, s.left, s.brightness) }
+            right.forEach { writeLed(it, s.rightColor, s.brightness) }
+            return
+        }
+        val c = (ar.roundToInt().coerceIn(0, 255) shl 16) or (ag.roundToInt().coerceIn(0, 255) shl 8) or ab.roundToInt().coerceIn(0, 255)
+        (left + right).forEach { writeLed(it, c, s.brightness) }
+    }
+
+    /**
+     * Average of the lit pixels with a modest saturation boost (so it isn't grey) and dark scenes
+     * lifted a little; a dim neutral when the screen is mostly black.
+     */
+    private fun ambientTarget(): Triple<Float, Float, Float> {
+        if (acc.lit < acc.total * MIN_LIT) return Triple(DIM_NEUTRAL, DIM_NEUTRAL, DIM_NEUTRAL)
+        val r = acc.r.toFloat() / acc.lit / 255f
+        val g = acc.g.toFloat() / acc.lit / 255f
+        val b = acc.b.toFloat() / acc.lit / 255f
+        val mx = maxOf(r, g, b)
+        if (mx <= 0f) return Triple(DIM_NEUTRAL, DIM_NEUTRAL, DIM_NEUTRAL)
+        val sat = (mx - minOf(r, g, b)) / mx
+        val k = if (sat > 0f) minOf(1f, sat * SATURATION_BOOST) / sat else 1f
+        val scale = (0.45f + 0.55f * mx) / mx * 255f
+        fun ch(c: Float) = ((mx - (mx - c) * k).coerceAtLeast(0f) * scale).coerceIn(0f, 255f)
+        return Triple(ch(r), ch(g), ch(b))
+    }
+
     /** Fully saturated color for a hue in degrees (pure Kotlin; no native graphics in app_process). */
     private fun hue(deg: Double): Int {
         val h = ((deg % 360.0) + 360.0) % 360.0 / 60.0
@@ -136,5 +216,18 @@ internal class LedController : Thread("leds") {
             else -> Triple(1.0, 0.0, x)
         }
         return ((r * 255).roundToInt() shl 16) or ((g * 255).roundToInt() shl 8) or (b * 255).roundToInt()
+    }
+
+    companion object {
+        /** 5 samples a second. Measured on the Thor: about 2 % of a core here, 5 % in SurfaceFlinger. */
+        const val AMBIENT_FRAME_MS = 200L
+
+        /** Share of the way to the new color per frame (about half a second to settle). */
+        const val SMOOTHING = 0.45f
+        const val SATURATION_BOOST = 1.35f
+
+        /** Below this share of lit pixels the screen counts as black. */
+        const val MIN_LIT = 0.04f
+        const val DIM_NEUTRAL = 40f
     }
 }
