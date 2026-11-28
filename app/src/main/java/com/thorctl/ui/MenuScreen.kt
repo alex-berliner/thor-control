@@ -244,13 +244,14 @@ private fun MainPage(
                 label = "Stick lights",
                 secondary = when {
                     leds == null -> "Unavailable"
+                    leds.ambient != com.thorctl.shared.LedState.AMBIENT_OFF -> "Match screen"
                     !leds.enabled -> "Off"
                     else -> leds.mode.replaceFirstChar { it.uppercase() }
                 },
-                active = leds?.enabled == true,
+                active = leds?.lit == true,
                 icon = { LedRingGlyph(leds, it) },
                 onClick = { onNavigate(Page.LIGHTS) },
-                onIconClick = { leds?.let { DaemonClient.setLeds(it.copy(enabled = !it.enabled)) } },
+                onIconClick = { leds?.let { DaemonClient.setLeds(it.switched(!it.lit)) } },
                 enabled = enabled,
                 modifier = Modifier.weight(1f).enter(5, entered),
             )

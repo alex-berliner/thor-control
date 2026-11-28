@@ -122,7 +122,8 @@ services for hardware the Thor doesn't have are stopped, and swap compresses bet
 * Cocoon shows LineageOS's Browser and Gallery in "All apps".
 * If the bottom screen boots up dark, Thor Control wakes it.
 * With the lid closed, the power button does nothing, so the Thor can't wake up in a bag.
-* Stick lights: solid, breathing or rainbow, per stick or both, any colour.
+* Stick lights: solid, breathing or rainbow, per stick or both, any colour, or matching what the
+  top, bottom or both screens show.
 
 ---
 

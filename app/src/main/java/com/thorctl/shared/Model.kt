@@ -102,8 +102,20 @@ data class LedState(
     val speed: Float = 1f,
     /** Turn the lights off while the device is asleep. */
     val offWhenAsleep: Boolean = true,
+    /**
+     * Match screen: [AMBIENT_OFF], or the screen(s) whose colors the lights follow. Lights them
+     * even when [enabled] is off and overrides mode and color (brightness still applies); setting
+     * it back to off leaves the normal setting exactly as it was.
+     */
+    val ambient: String = AMBIENT_OFF,
 ) {
     val rightColor: Int get() = if (sync) left else right
+
+    /** The lights are on: the normal setting, or match screen. */
+    val lit: Boolean get() = enabled || ambient != AMBIENT_OFF
+
+    /** Lights off (both the normal setting and match screen), or the normal setting on. */
+    fun switched(on: Boolean): LedState = if (on) copy(enabled = true) else copy(enabled = false, ambient = AMBIENT_OFF)
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("enabled", enabled)
@@ -114,9 +126,16 @@ data class LedState(
         put("brightness", brightness)
         put("speed", speed.toDouble())
         put("offWhenAsleep", offWhenAsleep)
+        put("ambient", ambient)
     }
 
     companion object {
+        const val AMBIENT_OFF = "off"
+        const val AMBIENT_TOP = "top"
+        const val AMBIENT_BOTTOM = "bottom"
+        const val AMBIENT_BOTH = "both"
+        val AMBIENT_SOURCES = listOf(AMBIENT_OFF, AMBIENT_TOP, AMBIENT_BOTTOM, AMBIENT_BOTH)
+
         fun fromJson(o: JSONObject?): LedState {
             if (o == null) return LedState()
             val d = LedState()
@@ -129,6 +148,7 @@ data class LedState(
                 brightness = o.optInt("brightness", d.brightness).coerceIn(0, 255),
                 speed = o.optDouble("speed", d.speed.toDouble()).toFloat().coerceIn(0.25f, 3f),
                 offWhenAsleep = o.optBoolean("offWhenAsleep", d.offWhenAsleep),
+                ambient = o.optString("ambient", d.ambient).takeIf { it in AMBIENT_SOURCES } ?: d.ambient,
             )
         }
     }

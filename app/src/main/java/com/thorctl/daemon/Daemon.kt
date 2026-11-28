@@ -19,7 +19,7 @@ import kotlin.math.roundToInt
 internal class Daemon : InputWatcher.Listener {
     private val cfg = ConfigStore(File("/data/adb/thorctl/config.json"))
     private val fan = FanController()
-    private val leds = LedController()
+    private val leds = LedController(ambientDisplays = ::ambientDisplays)
     private val displays = DisplayController()
     private val router = InputRouter(displays)
     private val stats = StatsCollector(fan)
@@ -187,6 +187,18 @@ internal class Daemon : InputWatcher.Listener {
         Sys.sh("cmd settings put secure enabled_accessibility_services '$next'")
         Sys.sh("cmd settings put secure accessibility_enabled 1")
         logi("re-enabled accessibility service")
+    }
+
+    /** Screens the match-screen lights follow; the bottom one only while it is on. */
+    private fun ambientDisplays(source: String): IntArray {
+        val top = displays.topId
+        val bottom = if (displays.bottomId >= 0 && displays.bottomOn) displays.bottomId else -1
+        return when (source) {
+            LedState.AMBIENT_TOP -> intArrayOf(top)
+            LedState.AMBIENT_BOTTOM -> if (bottom >= 0) intArrayOf(bottom) else IntArray(0)
+            LedState.AMBIENT_BOTH -> if (bottom >= 0) intArrayOf(top, bottom) else intArrayOf(top)
+            else -> IntArray(0)
+        }.filter { it >= 0 }.toIntArray()
     }
 
     // ---- buttons ----------------------------------------------------------------------------
