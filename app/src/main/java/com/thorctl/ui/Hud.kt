@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Screenshot
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.VerticalAlignBottom
@@ -51,7 +52,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-enum class HudIcon { CONTROLLER, MOVE_DOWN, MOVE_UP, GAME, INFO, BRIGHTNESS }
+enum class HudIcon { CONTROLLER, MOVE_DOWN, MOVE_UP, GAME, INFO, BRIGHTNESS, SCREENSHOT }
 
 /** [level] (0..1) shows a level bar instead of [text] (brightness). */
 data class HudMessage(
@@ -129,6 +130,7 @@ fun HudPill(state: StateFlow<HudMessage?>, onGone: () -> Unit) {
                     HudIcon.GAME -> Icons.Rounded.RocketLaunch
                     HudIcon.INFO -> Icons.Rounded.Info
                     HudIcon.BRIGHTNESS -> Icons.Rounded.LightMode
+                    HudIcon.SCREENSHOT -> Icons.Rounded.Screenshot
                 },
                 null,
                 tint = cs.onPrimary,

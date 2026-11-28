@@ -656,6 +656,9 @@ fun comboActionLabel(a: String?) = when (a) {
     Combos.BOTTOM_BRIGHTER -> "Bottom screen brighter"
     Combos.TOP_DIMMER -> "Top screen dimmer"
     Combos.TOP_BRIGHTER -> "Top screen brighter"
+    Combos.SCREENSHOT_TOP -> "Screenshot: top screen"
+    Combos.SCREENSHOT_BOTTOM -> "Screenshot: bottom screen"
+    Combos.SCREENSHOT_BOTH -> "Screenshot: both screens"
     else -> "Nothing"
 }
 

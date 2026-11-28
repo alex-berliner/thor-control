@@ -24,6 +24,7 @@ internal class Daemon : InputWatcher.Listener {
     private val displays = DisplayController()
     private val router = InputRouter(displays)
     private val stats = StatsCollector(fan)
+    private val shots = Screenshots(displays)
     private val server = SocketServer(::isAllowedUid, ::handle)
     private val input = InputWatcher(this)
     private val game = GameMode(
@@ -230,6 +231,22 @@ internal class Daemon : InputWatcher.Listener {
             Combos.BOTTOM_BRIGHTER -> stepBrightness("bottom", 1)
             Combos.TOP_DIMMER -> stepBrightness("top", -1)
             Combos.TOP_BRIGHTER -> stepBrightness("top", 1)
+            Combos.SCREENSHOT_TOP -> screenshot(Screenshots.Which.TOP)
+            Combos.SCREENSHOT_BOTTOM -> screenshot(Screenshots.Which.BOTTOM)
+            Combos.SCREENSHOT_BOTH -> screenshot(Screenshots.Which.BOTH)
+        }
+    }
+
+    /** screencap takes a few hundred ms (more for both screens); keep it off the input thread. */
+    private fun screenshot(which: Screenshots.Which) {
+        sched.execute {
+            try {
+                val r = shots.take(which)
+                val d = if (which == Screenshots.Which.BOTTOM && r != Screenshots.Result.BOTTOM_OFF) displays.bottomId else displays.topId
+                hud(JSONObject().put("kind", "screenshot").put("result", r.name.lowercase()), d)
+            } catch (e: Throwable) {
+                logw("screenshot failed", e)
+            }
         }
     }
 

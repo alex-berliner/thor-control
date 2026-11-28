@@ -283,7 +283,9 @@ are to the left, and the home screen is on the far right.
 | **L1 / R1** while typing | Shift |
 
 The **AYN +** combos above are the defaults. Change what each one does (or turn it off) in the menu
-under **Controller › Button combos**; **Reset to defaults** brings these back.
+under **Controller › Button combos**; **Reset to defaults** brings these back. Besides the actions
+above, a combo can take a screenshot of the top screen, the bottom screen or both screens in one
+picture (saved to Pictures/Screenshots, where your gallery finds it).
 
 While you hold **AYN** the game doesn't see any of these buttons.
 
