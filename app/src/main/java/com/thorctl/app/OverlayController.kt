@@ -295,6 +295,20 @@ object OverlayController {
                 display,
                 level = o.optInt("pct") / 100f,
             )
+            "closed" -> {
+                val pkg = o.optString("pkg")
+                HudMessage(HudIcon.CLOSE, if (pkg.isEmpty()) "Nothing to close" else "Closed ${appLabel(pkg)}", display)
+            }
+            "screenshot" -> HudMessage(
+                HudIcon.SCREENSHOT,
+                when (o.optString("result")) {
+                    "saved" -> "Screenshot saved"
+                    "saved_top_only" -> "Screenshot saved · top only"
+                    "bottom_off" -> "Bottom screen is off"
+                    else -> "Screenshot failed"
+                },
+                display,
+            )
             "nothing" -> HudMessage(HudIcon.INFO, "No app on the ${screen(o.optString("from"))}", display)
             "game" -> HudMessage(
                 HudIcon.GAME,

@@ -1,5 +1,6 @@
 package com.thorctl.daemon
 
+import com.thorctl.shared.Combos
 import com.thorctl.shared.FanProfile
 import com.thorctl.shared.GameOptions
 import com.thorctl.shared.GamepadState
@@ -18,6 +19,10 @@ internal class ConfigStore(private val file: File) {
     var keepAccessibility: Boolean = true
     var gameOptions: GameOptions = GameOptions()
 
+    /** AYN + button bindings (immutable map, replaced as a whole). */
+    @Volatile
+    var combos: Map<String, String> = Combos.DEFAULTS
+
     // Gamepad mode itself always starts off; how it connects is remembered.
     var gamepadTransport: String = GamepadState.USB
     var gamepadScreensOff: Boolean = true
@@ -35,6 +40,7 @@ internal class ConfigStore(private val file: File) {
             leds = LedState.fromJson(o.optJSONObject("leds"))
             keepAccessibility = o.optBoolean("keepAccessibility", true)
             gameOptions = GameOptions.fromJson(o.optJSONObject("gameOptions"))
+            combos = Combos.fromJson(o.optJSONObject("combos"))
             o.optJSONObject("gamepad")?.let {
                 gamepadTransport = it.optString("transport", gamepadTransport)
                 gamepadScreensOff = it.optBoolean("screensOff", gamepadScreensOff)
@@ -56,6 +62,7 @@ internal class ConfigStore(private val file: File) {
                 put("leds", leds.toJson())
                 put("keepAccessibility", keepAccessibility)
                 put("gameOptions", gameOptions.toJson())
+                put("combos", Combos.toJson(combos))
                 put("gamepad", JSONObject().put("transport", gamepadTransport).put("screensOff", gamepadScreensOff))
             }
             val tmp = File(file.path + ".tmp")

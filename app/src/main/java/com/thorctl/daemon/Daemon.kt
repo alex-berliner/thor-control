@@ -1,8 +1,10 @@
 package com.thorctl.daemon
 
+import android.content.pm.ApplicationInfo
 import android.system.Os
 import android.view.KeyEvent
 import com.thorctl.shared.BrightnessCurve
+import com.thorctl.shared.Combos
 import com.thorctl.shared.DaemonState
 import com.thorctl.shared.FanPoint
 import com.thorctl.shared.FanProfile
@@ -23,6 +25,7 @@ internal class Daemon : InputWatcher.Listener {
     private val displays = DisplayController()
     private val router = InputRouter(displays)
     private val stats = StatsCollector(fan)
+    private val shots = Screenshots(displays)
     private val server = SocketServer(::isAllowedUid, ::handle)
     private val input = InputWatcher(this)
     private val game = GameMode(
@@ -191,18 +194,26 @@ internal class Daemon : InputWatcher.Listener {
 
     // ---- buttons ----------------------------------------------------------------------------
 
-    override fun onAynTap() {
-        // Gamepad mode with the screens dark (or asleep after all): AYN brings them back (the
-        // controller stays on the other device).
-        if (gamepad.lightUp()) return
+    /**
+     * What AYN does first when the screens can't be used as they are: gamepad mode with the
+     * screens dark (or asleep after all) lights them up (the controller stays on the other
+     * device), and the recent apps screen closes. True if it did one of these.
+     */
+    private fun aynRestores(): Boolean {
+        if (gamepad.lightUp()) return true
         if (gamepad.state.on && !SystemServices.isInteractive()) {
             SystemServices.injectKey(KeyEvent.KEYCODE_WAKEUP, displays.topId)
-            return
+            return true
         }
         if (recents.isOpen) {
             recents.back()
-            return
+            return true
         }
+        return false
+    }
+
+    override fun onAynTap() {
+        if (aynRestores()) return
         if (displays.bottomForcedOff) {
             setBottomPower(true)
             return
@@ -215,19 +226,72 @@ internal class Daemon : InputWatcher.Listener {
         }
     }
 
+    override fun holdBound(): Boolean = (cfg.combos[Combos.HOLD] ?: Combos.NONE) != Combos.NONE
+
     override fun onCombo(combo: InputWatcher.Combo) {
-        logi("combo AYN+$combo")
-        when (combo) {
-            InputWatcher.Combo.DOWN -> setController(Proto.TARGET_BOTTOM, announce = true)
-            InputWatcher.Combo.UP -> setController(Proto.TARGET_TOP, announce = true)
-            InputWatcher.Combo.LEFT, InputWatcher.Combo.RIGHT -> setController(Proto.TARGET_FREE, announce = true)
-            InputWatcher.Combo.B -> moveApp(toBottom = true)
-            InputWatcher.Combo.X -> moveApp(toBottom = false)
-            InputWatcher.Combo.Y -> setGame(!game.enabled, announce = true)
-            InputWatcher.Combo.L1 -> stepBrightness("bottom", -1)
-            InputWatcher.Combo.R1 -> stepBrightness("bottom", 1)
-            InputWatcher.Combo.L2 -> stepBrightness("top", -1)
-            InputWatcher.Combo.R2 -> stepBrightness("top", 1)
+        // A long hold where a tap would have restored the screens does that instead; asleep there
+        // is nothing to act on.
+        if (combo == InputWatcher.Combo.HOLD && (aynRestores() || !SystemServices.isInteractive())) return
+        val action = cfg.combos[combo.name] ?: Combos.DEFAULTS.getValue(combo.name)
+        logi("combo AYN+$combo -> $action")
+        when (action) {
+            Combos.CONTROLLER_BOTTOM -> setController(Proto.TARGET_BOTTOM, announce = true)
+            Combos.CONTROLLER_TOP -> setController(Proto.TARGET_TOP, announce = true)
+            Combos.CONTROLLER_FOLLOW -> setController(Proto.TARGET_FREE, announce = true)
+            Combos.MOVE_DOWN -> moveApp(toBottom = true)
+            Combos.MOVE_UP -> moveApp(toBottom = false)
+            Combos.GAME_MODE -> setGame(!game.enabled, announce = true)
+            Combos.BOTTOM_DIMMER -> stepBrightness("bottom", -1)
+            Combos.BOTTOM_BRIGHTER -> stepBrightness("bottom", 1)
+            Combos.TOP_DIMMER -> stepBrightness("top", -1)
+            Combos.TOP_BRIGHTER -> stepBrightness("top", 1)
+            Combos.CLOSE_APP -> closeApp()
+            Combos.SCREENSHOT_TOP -> screenshot(Screenshots.Which.TOP)
+            Combos.SCREENSHOT_BOTTOM -> screenshot(Screenshots.Which.BOTTOM)
+            Combos.SCREENSHOT_BOTH -> screenshot(Screenshots.Which.BOTH)
+        }
+    }
+
+    /**
+     * Closes the app in front on the screen Home acts on: user apps are force-stopped, system apps
+     * only lose their task. Home, Thor Control and core system packages are never closed.
+     */
+    private fun closeApp() {
+        sched.execute {
+            try {
+                val d = homeDisplay()
+                val task = SystemServices.topAppTask(d)
+                val pkg = task?.pkg
+                if (task == null || pkg == null || pkg == Proto.PACKAGE || pkg == SystemServices.homePackage() || pkg in GameMode.ALWAYS_KEEP) {
+                    hud(JSONObject().put("kind", "closed").put("pkg", ""), d)
+                    return@execute
+                }
+                val flags = SystemServices.appFlags(pkg)
+                if (flags == null || flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_PERSISTENT) != 0) {
+                    SystemServices.removeTask(task.taskId)
+                    logi("closed task ${task.taskId} ($pkg)")
+                } else {
+                    SystemServices.forceStop(pkg)
+                    logi("force-stopped $pkg")
+                }
+                hud(JSONObject().put("kind", "closed").put("pkg", pkg), d)
+                nudgeGame()
+            } catch (e: Throwable) {
+                logw("close app failed", e)
+            }
+        }
+    }
+
+    /** screencap takes a few hundred ms (more for both screens); keep it off the input thread. */
+    private fun screenshot(which: Screenshots.Which) {
+        sched.execute {
+            try {
+                val r = shots.take(which)
+                val d = if (which == Screenshots.Which.BOTTOM && r != Screenshots.Result.BOTTOM_OFF) displays.bottomId else displays.topId
+                hud(JSONObject().put("kind", "screenshot").put("result", r.name.lowercase()), d)
+            } catch (e: Throwable) {
+                logw("screenshot failed", e)
+            }
         }
     }
 
@@ -383,6 +447,7 @@ internal class Daemon : InputWatcher.Listener {
         fanOverride = game.fanOverride.orEmpty(),
         game = game.state(),
         gamepad = gamepad.state,
+        combos = cfg.combos,
     )
 
     private fun broadcastState() {
@@ -496,6 +561,20 @@ internal class Daemon : InputWatcher.Listener {
                     game.setOptions(cfg.gameOptions)
                     saveSoon()
                     fanTick()
+                }
+                "combo" -> {
+                    val button = cmd.optString("button")
+                    val action = cmd.optString("action")
+                    if (button in Combos.BUTTONS && action in Combos.ACTIONS) {
+                        cfg.combos = cfg.combos + (button to action)
+                        saveSoon()
+                    } else {
+                        changed = false
+                    }
+                }
+                "combos_reset" -> {
+                    cfg.combos = Combos.DEFAULTS
+                    saveSoon()
                 }
                 "keep_accessibility" -> {
                     cfg.keepAccessibility = cmd.getBoolean("on")
