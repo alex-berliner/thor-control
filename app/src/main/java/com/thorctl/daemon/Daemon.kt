@@ -240,6 +240,7 @@ internal class Daemon : InputWatcher.Listener {
             Combos.CONTROLLER_FOLLOW -> setController(Proto.TARGET_FREE, announce = true)
             Combos.MOVE_DOWN -> moveApp(toBottom = true)
             Combos.MOVE_UP -> moveApp(toBottom = false)
+            Combos.SWAP_SCREENS -> swapScreens()
             Combos.GAME_MODE -> setGame(!game.enabled, announce = true)
             Combos.BOTTOM_DIMMER -> stepBrightness("bottom", -1)
             Combos.BOTTOM_BRIGHTER -> stepBrightness("bottom", 1)
@@ -407,6 +408,35 @@ internal class Daemon : InputWatcher.Listener {
             hud(JSONObject().put("kind", "moved").put("pkg", task.pkg ?: "").put("to", toName), to)
         } catch (e: Throwable) {
             logw("move task failed", e)
+        }
+    }
+
+    /** The apps on the two screens trade places; with an app on only one screen, it moves over. */
+    private fun swapScreens() {
+        val top = displays.topId
+        val bottom = displays.bottomId
+        if (top < 0 || bottom < 0) return
+        try {
+            // Read both before moving either, as a move changes what is on top.
+            val upper = SystemServices.topAppTask(top)
+            val lower = SystemServices.topAppTask(bottom)
+            if (upper == null && lower == null) {
+                hud(JSONObject().put("kind", "swapped").put("count", 0), top)
+                return
+            }
+            val focused = SystemServices.focusedDisplayId()
+            if (upper != null && displays.bottomForcedOff) setBottomPower(true)
+            upper?.let { SystemServices.moveTaskToDisplay(it.taskId, bottom) }
+            lower?.let { SystemServices.moveTaskToDisplay(it.taskId, top) }
+            // With "follow focus" routing, input stays with the app that had it.
+            if (router.target == Proto.TARGET_FREE) {
+                val moved = if (focused == bottom) lower else upper
+                if (moved != null) SystemServices.focusTopTask(if (focused == bottom) top else bottom)
+            }
+            logi("swapped screens: top=${upper?.pkg} bottom=${lower?.pkg}")
+            hud(JSONObject().put("kind", "swapped").put("count", listOfNotNull(upper, lower).size), top)
+        } catch (e: Throwable) {
+            logw("swap screens failed", e)
         }
     }
 

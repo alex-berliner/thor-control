@@ -289,6 +289,11 @@ object OverlayController {
                     display,
                 )
             }
+            "swapped" -> HudMessage(
+                HudIcon.SWAP,
+                if (o.optInt("count") == 0) "No apps to swap" else "Screens swapped",
+                display,
+            )
             "brightness" -> HudMessage(
                 HudIcon.BRIGHTNESS,
                 if (o.optString("which") == "bottom") "Bottom screen brightness" else "Top screen brightness",
