@@ -666,6 +666,7 @@ fun comboActionLabel(a: String?) = when (a) {
     Combos.CONTROLLER_FOLLOW -> "Controller follows focus"
     Combos.MOVE_DOWN -> "Move app to bottom screen"
     Combos.MOVE_UP -> "Move app to top screen"
+    Combos.SWAP_SCREENS -> "Swap apps between screens"
     Combos.GAME_MODE -> "Game mode on / off"
     Combos.BOTTOM_DIMMER -> "Bottom screen dimmer"
     Combos.BOTTOM_BRIGHTER -> "Bottom screen brighter"

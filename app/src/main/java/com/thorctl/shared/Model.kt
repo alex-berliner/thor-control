@@ -200,6 +200,7 @@ object Combos {
     const val CONTROLLER_FOLLOW = "controller_follow"
     const val MOVE_DOWN = "move_down"
     const val MOVE_UP = "move_up"
+    const val SWAP_SCREENS = "swap_screens"
     const val GAME_MODE = "game_mode"
     const val BOTTOM_DIMMER = "bottom_dimmer"
     const val BOTTOM_BRIGHTER = "bottom_brighter"
@@ -215,7 +216,7 @@ object Combos {
     const val HOLD = "HOLD"
 
     val ACTIONS = listOf(
-        CONTROLLER_TOP, CONTROLLER_BOTTOM, CONTROLLER_FOLLOW, MOVE_DOWN, MOVE_UP, GAME_MODE,
+        CONTROLLER_TOP, CONTROLLER_BOTTOM, CONTROLLER_FOLLOW, MOVE_DOWN, MOVE_UP, SWAP_SCREENS, GAME_MODE,
         BOTTOM_DIMMER, BOTTOM_BRIGHTER, TOP_DIMMER, TOP_BRIGHTER,
         CLOSE_APP, SCREENSHOT_TOP, SCREENSHOT_BOTTOM, SCREENSHOT_BOTH, NONE,
     )
