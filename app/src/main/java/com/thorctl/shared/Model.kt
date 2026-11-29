@@ -501,6 +501,9 @@ data class DaemonState(
     val gamepad: GamepadState = GamepadState(),
     /** AYN + button bindings, see [Combos]. */
     val combos: Map<String, String> = Combos.DEFAULTS,
+    /** Volume of the apps on each screen, 0..1 below the media volume. */
+    val volumeTop: Float = 1f,
+    val volumeBottom: Float = 1f,
 ) {
     val activeProfile: FanProfile
         get() = profiles.firstOrNull { it.id == fanProfile } ?: FanProfile.BUILTINS.first()
@@ -525,6 +528,8 @@ data class DaemonState(
         put("game", game.toJson())
         put("gamepad", gamepad.toJson())
         put("combos", Combos.toJson(combos))
+        put("volumeTop", volumeTop.toDouble())
+        put("volumeBottom", volumeBottom.toDouble())
     }
 
     companion object {
@@ -545,6 +550,8 @@ data class DaemonState(
                 game = GameState.fromJson(o.optJSONObject("game")),
                 gamepad = GamepadState.fromJson(o.optJSONObject("gamepad")),
                 combos = Combos.fromJson(o.optJSONObject("combos")),
+                volumeTop = o.optDouble("volumeTop", 1.0).toFloat(),
+                volumeBottom = o.optDouble("volumeBottom", 1.0).toFloat(),
             )
         }
     }

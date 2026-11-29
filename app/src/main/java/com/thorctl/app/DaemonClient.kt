@@ -142,6 +142,9 @@ object DaemonClient {
     fun setBrightness(display: String, value: Float, final: Boolean) =
         send(JSONObject().put("cmd", "brightness").put("display", display).put("value", value.toDouble()).put("final", final))
 
+    fun setScreenVolume(display: String, value: Float, final: Boolean) =
+        send(JSONObject().put("cmd", "screen_volume").put("display", display).put("value", value.toDouble()).put("final", final))
+
     fun setController(target: String) = send(JSONObject().put("cmd", "controller").put("target", target))
 
     fun setLeds(s: LedState) {

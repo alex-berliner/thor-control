@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.BrightnessLow
@@ -181,25 +182,48 @@ private fun MainPage(
         Header(stats, connected, enabled, onOpenApp, Modifier.enter(0, entered))
         Spacer(Modifier.height(14.dp))
 
-        QsSlider(
-            value = BrightnessCurve.toPosition(state?.brightnessTop ?: 0.5f),
-            onValueChange = { DaemonClient.setBrightness("top", BrightnessCurve.toLinear(it), false) },
-            onValueChangeFinished = { DaemonClient.setBrightness("top", BrightnessCurve.toLinear(it), true) },
-            icon = Icons.Rounded.BrightnessHigh,
-            label = "Top screen",
-            enabled = enabled,
-            modifier = Modifier.enter(1, entered),
-        )
+        // One row per screen: brightness, then the volume of the apps on that screen.
+        Row(Modifier.enter(1, entered), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            QsSlider(
+                value = BrightnessCurve.toPosition(state?.brightnessTop ?: 0.5f),
+                onValueChange = { DaemonClient.setBrightness("top", BrightnessCurve.toLinear(it), false) },
+                onValueChangeFinished = { DaemonClient.setBrightness("top", BrightnessCurve.toLinear(it), true) },
+                icon = Icons.Rounded.BrightnessHigh,
+                label = "Top brightness",
+                enabled = enabled,
+                modifier = Modifier.weight(1f),
+            )
+            QsSlider(
+                value = state?.volumeTop ?: 1f,
+                onValueChange = { DaemonClient.setScreenVolume("top", it, false) },
+                onValueChangeFinished = { DaemonClient.setScreenVolume("top", it, true) },
+                icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                label = "Top volume",
+                enabled = enabled,
+                modifier = Modifier.weight(1f),
+            )
+        }
         Spacer(Modifier.height(6.dp))
-        QsSlider(
-            value = BrightnessCurve.toPosition(state?.brightnessBottom ?: 0.5f),
-            onValueChange = { DaemonClient.setBrightness("bottom", BrightnessCurve.toLinear(it), false) },
-            onValueChangeFinished = { DaemonClient.setBrightness("bottom", BrightnessCurve.toLinear(it), true) },
-            icon = Icons.Rounded.BrightnessLow,
-            label = "Bottom screen",
-            enabled = enabled,
-            modifier = Modifier.enter(2, entered),
-        )
+        Row(Modifier.enter(2, entered), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            QsSlider(
+                value = BrightnessCurve.toPosition(state?.brightnessBottom ?: 0.5f),
+                onValueChange = { DaemonClient.setBrightness("bottom", BrightnessCurve.toLinear(it), false) },
+                onValueChangeFinished = { DaemonClient.setBrightness("bottom", BrightnessCurve.toLinear(it), true) },
+                icon = Icons.Rounded.BrightnessLow,
+                label = "Bottom brightness",
+                enabled = enabled,
+                modifier = Modifier.weight(1f),
+            )
+            QsSlider(
+                value = state?.volumeBottom ?: 1f,
+                onValueChange = { DaemonClient.setScreenVolume("bottom", it, false) },
+                onValueChangeFinished = { DaemonClient.setScreenVolume("bottom", it, true) },
+                icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                label = "Bottom volume",
+                enabled = enabled,
+                modifier = Modifier.weight(1f),
+            )
+        }
         Spacer(Modifier.height(14.dp))
 
         val profile = state?.runningProfile

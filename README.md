@@ -54,6 +54,13 @@ level on the screen you're changing.
 
 <p align="center"><img src="docs/images/brightness-pill.png" width="300" alt="The brightness pill"></p>
 
+### Volume per screen
+
+Next to each brightness bar in the menu is a volume bar for the same screen: it sets how loud the
+apps on that screen are, so a video on the bottom screen can play quietly under a game on the top
+one. Both scale below the media volume, which stays on the volume keys. An app on both screens
+follows the top bar; apps on neither play at full volume.
+
 ### The controller goes where you want
 
 Send the built-in controller to the top screen, the bottom screen, or let it follow whichever

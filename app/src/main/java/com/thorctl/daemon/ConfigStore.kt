@@ -23,6 +23,10 @@ internal class ConfigStore(private val file: File) {
     @Volatile
     var combos: Map<String, String> = Combos.DEFAULTS
 
+    /** Volume of the apps on each screen, 0..1 below the media volume. */
+    var volumeTop: Float = 1f
+    var volumeBottom: Float = 1f
+
     // Gamepad mode itself always starts off; how it connects is remembered.
     var gamepadTransport: String = GamepadState.USB
     var gamepadScreensOff: Boolean = true
@@ -41,6 +45,10 @@ internal class ConfigStore(private val file: File) {
             keepAccessibility = o.optBoolean("keepAccessibility", true)
             gameOptions = GameOptions.fromJson(o.optJSONObject("gameOptions"))
             combos = Combos.fromJson(o.optJSONObject("combos"))
+            o.optJSONObject("screenVolume")?.let {
+                volumeTop = it.optDouble("top", 1.0).toFloat().coerceIn(0f, 1f)
+                volumeBottom = it.optDouble("bottom", 1.0).toFloat().coerceIn(0f, 1f)
+            }
             o.optJSONObject("gamepad")?.let {
                 gamepadTransport = it.optString("transport", gamepadTransport)
                 gamepadScreensOff = it.optBoolean("screensOff", gamepadScreensOff)
@@ -63,6 +71,7 @@ internal class ConfigStore(private val file: File) {
                 put("keepAccessibility", keepAccessibility)
                 put("gameOptions", gameOptions.toJson())
                 put("combos", Combos.toJson(combos))
+                put("screenVolume", JSONObject().put("top", volumeTop.toDouble()).put("bottom", volumeBottom.toDouble()))
                 put("gamepad", JSONObject().put("transport", gamepadTransport).put("screensOff", gamepadScreensOff))
             }
             val tmp = File(file.path + ".tmp")

@@ -278,12 +278,16 @@ internal object SystemServices {
     }
 
     /** ApplicationInfo.flags, or null if the package is unknown. */
-    fun appFlags(pkg: String): Int? {
+    fun appFlags(pkg: String): Int? = appInfo(pkg)?.flags
+
+    /** The package's uid, or null if the package is unknown. */
+    fun appUid(pkg: String): Int? = appInfo(pkg)?.uid
+
+    private fun appInfo(pkg: String): android.content.pm.ApplicationInfo? {
         val p = pm.get() ?: return null
         val m = p.javaClass.methods.firstOrNull { it.name == "getApplicationInfo" && it.parameterTypes.size == 3 } ?: return null
         val flagsArg: Any = if (m.parameterTypes[1] == Long::class.javaPrimitiveType) 0L else 0
-        val info = m.invoke(p, pkg, flagsArg, 0) as? android.content.pm.ApplicationInfo ?: return null
-        return info.flags
+        return m.invoke(p, pkg, flagsArg, 0) as? android.content.pm.ApplicationInfo
     }
 
     fun homePackage(): String? = try {

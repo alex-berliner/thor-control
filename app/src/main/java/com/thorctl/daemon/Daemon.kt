@@ -26,6 +26,8 @@ internal class Daemon : InputWatcher.Listener {
     private val router = InputRouter(displays)
     private val stats = StatsCollector(fan)
     private val shots = Screenshots(displays)
+    private val volume = ScreenVolume(displays) { volumeSoon(100) }
+    private val volumePending = java.util.concurrent.atomic.AtomicBoolean(false)
     private val server = SocketServer(::isAllowedUid, ::handle)
     private val input = InputWatcher(this)
     private val game = GameMode(
@@ -80,6 +82,10 @@ internal class Daemon : InputWatcher.Listener {
         cfg.load()
         displays.refresh()
         game.init(cfg.gameOptions)
+        // A daemon killed or crashed runs no Java code on the way out; the supervisor restarts it
+        // within seconds and its first pass sets every app player again (see ScreenVolume.force).
+        volume.top = cfg.volumeTop
+        volume.bottom = cfg.volumeBottom
         gamepad.init(cfg.gamepadTransport, cfg.gamepadScreensOff)
         displays.setBottomTouch(true) // never leave touch disabled from a previous crash
 
@@ -138,6 +144,8 @@ internal class Daemon : InputWatcher.Listener {
         if (!server.hasClients) keyboardVisible = false
         game.tick(interactive)
         gamepad.tick()
+        // Apps open, close and move between screens: keep each screen's volume on its apps.
+        applyVolume()
         if (tickCount % 5 == 0L) {
             val before = displays.bottomId
             displays.refresh()
@@ -168,6 +176,7 @@ internal class Daemon : InputWatcher.Listener {
             logi("module disabled or removed, exiting")
             game.setEnabled(false)
             gamepad.shutdown()
+            volume.restoreAll()
             kotlin.system.exitProcess(0)
         }
     }
@@ -417,6 +426,7 @@ internal class Daemon : InputWatcher.Listener {
             // With "follow focus" routing, input should follow the app to its new screen.
             if (router.target == Proto.TARGET_FREE) SystemServices.focusTopTask(to)
             logi("moved task ${task.taskId} (${task.pkg}) to display $to")
+            volumeSoon(300)
             hud(JSONObject().put("kind", "moved").put("pkg", task.pkg ?: "").put("to", toName), to)
         } catch (e: Throwable) {
             logw("move task failed", e)
@@ -446,9 +456,28 @@ internal class Daemon : InputWatcher.Listener {
                 if (moved != null) SystemServices.focusTopTask(if (focused == bottom) top else bottom)
             }
             logi("swapped screens: top=${upper?.pkg} bottom=${lower?.pkg}")
+            volumeSoon(300)
             hud(JSONObject().put("kind", "swapped").put("count", listOfNotNull(upper, lower).size), top)
         } catch (e: Throwable) {
             logw("swap screens failed", e)
+        }
+    }
+
+    private fun applyVolume() {
+        try {
+            volume.apply()
+        } catch (e: Throwable) {
+            logw("screen volume failed", e)
+        }
+    }
+
+    /** Coalesces bursts (a slider drag, AudioService callbacks) into one pass. */
+    private fun volumeSoon(delayMs: Long) {
+        if (volumePending.compareAndSet(false, true)) {
+            sched.schedule({
+                volumePending.set(false)
+                applyVolume()
+            }, delayMs, TimeUnit.MILLISECONDS)
         }
     }
 
@@ -490,6 +519,8 @@ internal class Daemon : InputWatcher.Listener {
         game = game.state(),
         gamepad = gamepad.state,
         combos = cfg.combos,
+        volumeTop = cfg.volumeTop,
+        volumeBottom = cfg.volumeBottom,
     )
 
     private fun broadcastState() {
@@ -617,6 +648,20 @@ internal class Daemon : InputWatcher.Listener {
                 "combos_reset" -> {
                     cfg.combos = Combos.DEFAULTS
                     saveSoon()
+                }
+                "screen_volume" -> {
+                    val v = cmd.getDouble("value").toFloat().coerceIn(0f, 1f)
+                    if (cmd.optString("display") == "bottom") {
+                        cfg.volumeBottom = v
+                        volume.bottom = v
+                    } else {
+                        cfg.volumeTop = v
+                        volume.top = v
+                    }
+                    volumeSoon(30)
+                    // Like brightness: drags are high-frequency, the slider owns its value meanwhile.
+                    changed = cmd.optBoolean("final", false)
+                    if (changed) saveSoon()
                 }
                 "keep_accessibility" -> {
                     cfg.keepAccessibility = cmd.getBoolean("on")
