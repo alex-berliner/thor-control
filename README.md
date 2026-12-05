@@ -1,5 +1,12 @@
 <h1 align="center">Thor Control</h1>
 
+> **This is a fork of [timklop/thor-control](https://github.com/timklop/thor-control).** It adds:
+> customizable AYN button combos (with screenshot, close-app, swap-screens and a 5-second hold),
+> stick lights that match the screen, a volume bar per screen, the camera service stopped only
+> during game mode (YouTube hangs without it), and game mode no longer closing VPN apps.
+> Builds here are signed with a different key than upstream's.
+
+
 <p align="center">
   <b>Make the AYN Thor feel like it was built for LineageOS.</b><br>
   One Magisk module for the Thor on LineageOS 24 (Android 17): a quick menu on the bottom screen,
