@@ -15,7 +15,7 @@ android {
         minSdk = 34
         targetSdk = 36
         versionCode = 15
-        versionName = "2.2.1-alex.1"
+        versionName = "2.2.1-ab.1"
     }
 
     // Release builds are signed with keystore/thorctl.jks; it and its passwords
