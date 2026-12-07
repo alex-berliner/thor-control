@@ -1,0 +1,14 @@
+# thorctld runs under app_process in the magisk domain; Thor Control connects to its abstract
+# socket "@thorctl" as an untrusted app. Magisk ships an untrusted_app -> magisk
+# unix_stream_socket rule of its own and applies each module's sepolicy.rule; APatch does
+# neither, so on APatch the app is denied once per second and the menu says "Service offline":
+#
+#   avc: denied { connectto } for comm="thor-client-rx" path=0074686F7263746C
+#     scontext=u:r:untrusted_app_34:s0 tcontext=u:r:magisk:s0
+#     tclass=unix_stream_socket permissive=0 app=com.thorctl
+#
+# connectto is what is denied; getopt is used by LocalSocket.getPeerCredentials() when the
+# daemon checks who connected. A LineageOS that runs the app as untrusted_app_35/36 needs its
+# own line here. If a future denial names read/write on the same socket, extend this set.
+allow untrusted_app magisk unix_stream_socket { connectto getopt };
+allow untrusted_app_34 magisk unix_stream_socket { connectto getopt };

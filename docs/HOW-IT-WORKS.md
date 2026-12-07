@@ -118,6 +118,11 @@ adb shell "CLASSPATH=\$(pm path com.thorctl | cut -d: -f2) app_process /system/b
 
 Newline-delimited JSON on the abstract socket `@thorctl` (peer uid checked).
 
+The daemon runs under `app_process` in the `magisk` domain, so the app may only connect
+because `magisk/sepolicy.rule` allows `untrusted_app` / `untrusted_app_34` `connectto` and
+`getopt` on `unix_stream_socket`. Magisk grants that pair itself; APatch does not, so the
+module ships the rule and `post-fs-data.sh` replays it before any app starts.
+
 Commands: `hello`, `stats {on}`, `fan_profile {id}`, `fan_save {profile, activate}`, `fan_delete {id}`,
 `brightness {display: top|bottom, value, final}`, `controller {target: free|top|bottom}`,
 `move_app {to: top|bottom}`, `leds {state}`, `bottom_power {on}`, `keep_accessibility {on}`,
