@@ -4,6 +4,19 @@
 # files are picked up automatically and only our one-line changes are applied on top.
 MODDIR=${0%/*}
 
+# APatch applies a module's sepolicy.rule only after boot_progress_enable_screen, and com.thorctl
+# is a system app the launcher starts well before that: the first connect to @thorctl is denied
+# and the menu sits on "Service offline" until something reconnects. Replay the rule here, before
+# any app can run. Magisk has already applied it by now, so skip the duplicate allow there.
+if [ ! -d /data/adb/magisk ] && [ -f "$MODDIR/sepolicy.rule" ]; then
+  for p in magiskpolicy /data/adb/ap/bin/magiskpolicy; do
+    if command -v "$p" >/dev/null 2>&1; then
+      "$p" --live --apply "$MODDIR/sepolicy.rule"
+      break
+    fi
+  done
+fi
+
 overlay() { # overlay <stock path> <selinux context> <sed program>
   SRC=$1
   DST=$MODDIR/system$1

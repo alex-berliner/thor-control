@@ -144,7 +144,10 @@ services for hardware the Thor doesn't have are stopped, and swap compresses bet
 ## Install
 
 **You need:** an AYN Thor running LineageOS 24 (Android 17), rooted with
-[Magisk](https://github.com/topjohnwu/Magisk).
+[Magisk](https://github.com/topjohnwu/Magisk). [APatch](https://apatch.dev) works too.
+Note that newer APatch versions no longer mount `/system` on their own: install a metamodule
+first, or the app is
+not visible as a system app.
 
 1. Download **`ThorControl-magisk.zip`** from the
    [latest release](https://github.com/timklop/thor-control/releases/latest).
